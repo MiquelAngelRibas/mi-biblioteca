@@ -623,7 +623,7 @@
   <!-- Cabecera compacta móvil / Bigme -->
   <header class="mobile-topbar">
     <button class="btn" style="padding:7px 12px;" onclick="toggleMobileMenu(true)">Menú</button>
-    <div class="mobile-title" id="mobileTitle">Mi Biblioteca</div>
+    <div class="mobile-title" id="mobileTitle">Leyendo</div>
     <button class="btn btn-accent" style="padding:7px 12px;" onclick="openAddModal()">+ Añadir</button>
   </header>
   <div id="sidebarBackdrop" class="sidebar-backdrop" onclick="toggleMobileMenu(false)"></div>
@@ -641,22 +641,25 @@
     <details class="nav-group" open>
       <summary>Biblioteca</summary>
       <div class="nav-group-body">
-        <button class="nav-btn active" onclick="setFilter('all', 'Todos los libros', this)">
+        <button class="nav-btn" data-nav="all" onclick="setFilter('all', 'Todos los libros', this)">
           <span>Todos los libros</span><span class="nav-count" id="cAll">0</span>
         </button>
-        <button class="nav-btn" onclick="setFilter('bigme', 'En mi Bigme', this)">
+        <button class="nav-btn" data-nav="bigme" onclick="setFilter('bigme', 'En mi Bigme', this)">
           <span>En mi Bigme</span><span class="nav-count" id="cBigme">0</span>
         </button>
-        <button class="nav-btn" onclick="setFilter('read', 'Leídos', this)">
+        <button class="nav-btn active" data-nav="reading" onclick="setFilter('reading', 'Leyendo', this)">
+          <span>Leyendo</span><span class="nav-count" id="cReading">0</span>
+        </button>
+        <button class="nav-btn" data-nav="read" onclick="setFilter('read', 'Leídos', this)">
           <span>Leídos</span><span class="nav-count" id="cRead">0</span>
         </button>
-        <button class="nav-btn" onclick="setFilter('unread', 'Pendientes', this)">
+        <button class="nav-btn" data-nav="unread" onclick="setFilter('unread', 'Pendientes', this)">
           <span>Pendientes</span><span class="nav-count" id="cUnread">0</span>
         </button>
-        <button class="nav-btn" onclick="setFilter('top', 'Favoritos (5 estrellas)', this)">
+        <button class="nav-btn" data-nav="top" onclick="setFilter('top', 'Favoritos (5 estrellas)', this)">
           <span>5 estrellas</span><span class="nav-count" id="cTop">0</span>
         </button>
-        <button class="nav-btn" onclick="setFilter('notes', 'Con notas y subrayados', this)">
+        <button class="nav-btn" data-nav="notes" onclick="setFilter('notes', 'Con notas y subrayados', this)">
           <span>Con notas</span><span class="nav-count" id="cNotes">0</span>
         </button>
         <button class="nav-btn" onclick="openBrainView(this)">
@@ -686,16 +689,15 @@
     <section id="librarySection">
       <!-- Filtros rápidos horizontales en Bigme / móvil -->
       <div class="quick-pills" id="quickPills">
-        <button class="qpill active" data-qf="all" onclick="quickFilter('all', 'Todos los libros', this)">Todos</button>
+        <button class="qpill" data-qf="all" onclick="quickFilter('all', 'Todos los libros', this)">Todos</button>
         <button class="qpill" data-qf="bigme" onclick="quickFilter('bigme', 'En mi Bigme', this)">En mi Bigme</button>
+        <button class="qpill active" data-qf="reading" onclick="quickFilter('reading', 'Leyendo', this)">Leyendo</button>
         <button class="qpill" data-qf="read" onclick="quickFilter('read', 'Leídos', this)">Leídos</button>
         <button class="qpill" data-qf="unread" onclick="quickFilter('unread', 'Pendientes', this)">Pendientes</button>
-        <button class="qpill" data-qf="top" onclick="quickFilter('top', '5 estrellas', this)">5 estrellas</button>
-        <button class="qpill" data-qf="notes" onclick="quickFilter('notes', 'Con notas', this)">Con notas</button>
       </div>
 
       <div class="header-row">
-        <h1 class="page-title" id="pageTitle">Todos los libros</h1>
+        <h1 class="page-title" id="pageTitle">Leyendo</h1>
         <div class="controls">
           <input class="search-box" id="searchBox" type="text" placeholder="Buscar título, autor, serie, opinión..." oninput="render()" />
           <select class="select-box" id="sortSelect" onchange="render()">
@@ -773,6 +775,7 @@
           <h2 class="drawer-title" id="drTitle"></h2>
           <div class="drawer-author" id="drAuthor"></div>
           <div id="drBadges" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;"></div>
+          <button id="drReadEraBtn" class="btn btn-green hidden" style="padding:7px 14px;font-size:13.5px;" onclick="openCurrentInReadEra()">Leer en ReadEra</button>
         </div>
       </div>
 
@@ -967,6 +970,6 @@
     <button id="bnavBrain" class="bnav-btn" onclick="bottomNav('brain')">Cerebro IA</button>
   </nav>
 
-  <script src="./app.js?v=20261223k"></script>
+  <script src="./app.js?v=20261223l"></script>
 </body>
 </html>

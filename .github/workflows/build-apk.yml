@@ -8,6 +8,9 @@ on:
       - 'android/**'
       - '.github/workflows/build-apk.yml'
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -42,3 +45,11 @@ jobs:
           name: MiBiblioteca-APK
           path: MiBiblioteca.apk
           retention-days: 90
+
+      - name: Publish direct APK download in GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Mi Biblioteca APK (Última versión)
+          make_latest: true
+          files: MiBiblioteca.apk

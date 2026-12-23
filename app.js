@@ -9,7 +9,7 @@ const DEFAULT_STATUSES = ['leído', 'leyendo', 'NO leído', 'Abandonado', 'Consu
 let books = [];
 let subrayadosByBook = {};
 let allGenres = [];
-let activeFilter = 'all';
+let activeFilter = 'reading';
 let activeValue = '';
 let viewMode = 'grid';
 
@@ -84,7 +84,7 @@ async function init() {
     }
     allGenres = Array.from(gset).sort((a, b) => a.localeCompare(b));
 
-    sub.textContent = `${books.length} libros en Supabase · v2.1`;
+    sub.textContent = `${books.length} libros en Supabase · v2.2`;
     buildSidebar();
     updateStats();
     render();
@@ -103,6 +103,7 @@ async function init() {
 function buildSidebar() {
   document.getElementById('cAll').textContent = books.length;
   document.getElementById('cBigme').textContent = books.filter(b => b.in_bigme).length;
+  document.getElementById('cReading').textContent = books.filter(b => (b.situacion || '').toLowerCase() === 'leyendo').length;
   document.getElementById('cRead').textContent = books.filter(b => b.is_read).length;
   document.getElementById('cUnread').textContent = books.filter(b => !b.is_read).length;
   document.getElementById('cTop').textContent = books.filter(b => b.rating_5 === 5).length;
@@ -247,6 +248,7 @@ function getFilteredBooks() {
   let list = books.filter(b => {
     const cits = subrayadosByBook[b.id] || [];
     if (activeFilter === 'bigme' && !b.in_bigme) return false;
+    if (activeFilter === 'reading' && (b.situacion || '').toLowerCase() !== 'leyendo') return false;
     if (activeFilter === 'read' && !b.is_read) return false;
     if (activeFilter === 'unread' && b.is_read) return false;
     if (activeFilter === 'top' && b.rating_5 !== 5) return false;
@@ -290,7 +292,16 @@ function render() {
   const area = document.getElementById('contentArea');
 
   if (!list.length) {
-    area.innerHTML = '<div class="stat-card" style="padding:26px;text-align:center;color:var(--muted);">No hay libros que coincidan con este filtro.</div>';
+    if (activeFilter === 'reading') {
+      area.innerHTML = `
+        <div class="stat-card" style="padding:26px;text-align:center;">
+          <div style="font-weight:700;margin-bottom:8px;">Todavía no tienes libros marcados como «leyendo»</div>
+          <div style="font-size:14px;color:var(--muted);margin-bottom:14px;">Abre tus libros actuales y cambia su Situación a <b>leyendo</b> para tenerlos aquí siempre a mano al abrir la app.</div>
+          <button class="btn btn-accent" onclick="quickFilter('all', 'Todos los libros', document.querySelector('[data-qf=all]'))">Ver todos los libros</button>
+        </div>`;
+    } else {
+      area.innerHTML = '<div class="stat-card" style="padding:26px;text-align:center;color:var(--muted);">No hay libros que coincidan con este filtro.</div>';
+    }
     return;
   }
 
@@ -390,6 +401,12 @@ function openDrawer(b) {
   if (b.formato && b.formato.length) badges.push(`<span class="tag-pill">${escapeHtml(b.formato.join(', '))}</span>`);
   document.getElementById('drBadges').innerHTML = badges.join('');
 
+  // Mostrar botón nativo "Leer en ReadEra" cuando corre dentro de MiBiblioteca.apk en Android/Bigme
+  const reBtn = document.getElementById('drReadEraBtn');
+  if (reBtn) {
+    reBtn.classList.toggle('hidden', !(window.BigmeNative && typeof window.BigmeNative.openInReadEra === 'function'));
+  }
+
   const sitSel = document.getElementById('drSituacion');
   sitSel.innerHTML = '<option value="">Sin definir</option>' +
     DEFAULT_STATUSES.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
@@ -428,6 +445,17 @@ function openDrawer(b) {
 
 function closeDrawer() {
   document.getElementById('drawerOverlay').classList.add('hidden');
+}
+
+function openCurrentInReadEra() {
+  if (!currentBook) return;
+  if (window.BigmeNative && typeof window.BigmeNative.openInReadEra === 'function') {
+    window.BigmeNative.openInReadEra(
+      currentBook.title || '',
+      currentBook.authors || '',
+      currentBook.epub_drive_url || ''
+    );
+  }
 }
 
 function stripHtmlTags(html) {
