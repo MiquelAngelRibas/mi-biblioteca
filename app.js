@@ -685,11 +685,13 @@ function checkExistingBookMatch() {
     btn.textContent = 'Guardar libro en Supabase';
     return null;
   }
+  const baseKey = s => normalizeKey(String(s || '').split(/[:_(]/)[0]);
   const nk = normalizeKey(title);
-  const shortK = normalizeKey(title.split(/[:_]/)[0]);
+  const bkNew = baseKey(title);
   const found = books.find(b => {
     const bk = normalizeKey(b.title);
-    return bk === nk || (shortK.length >= 5 && bk === shortK);
+    const bkBase = baseKey(b.title);
+    return bk === nk || (bkNew.length >= 5 && bkBase === bkNew);
   }) || null;
 
   matchedExistingBook = found;
