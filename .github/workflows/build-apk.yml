@@ -31,10 +31,10 @@ jobs:
 
       - name: Build APK
         working-directory: android
-        run: gradle assembleRelease
+        run: gradle assembleDebug --stacktrace
 
       - name: Rename APK
-        run: cp android/app/build/outputs/apk/release/app-release.apk MiBiblioteca.apk
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk MiBiblioteca.apk
 
       - name: Upload MiBiblioteca.apk artifact
         uses: actions/upload-artifact@v4
