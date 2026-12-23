@@ -1,0 +1,18 @@
+{
+  "name": "Mi Biblioteca — Lectura y Cerebro IA",
+  "short_name": "Mi Biblioteca",
+  "description": "Biblioteca personal 3D en la nube con Supabase, ReadEra e IA.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#0F172A",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
