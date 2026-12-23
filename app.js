@@ -650,46 +650,84 @@ async function searchMetadata() {
   const q = document.getElementById('metaQuery').value.trim();
   const box = document.getElementById('metaResults');
   if (!q) return;
-  box.innerHTML = '<div style="margin-top:8px;font-size:13px;color:var(--muted);">Buscando en Google Books y Open Library...</div>';
+  box.innerHTML = '<div style="margin-top:8px;font-size:13px;color:var(--muted);">Buscando en Apple Books y Open Library...</div>';
 
   const isIsbn = /^[\dX-]{10,17}$/i.test(q.replace(/\s+/g, ''));
-  const gQuery = isIsbn ? `isbn:${q.replace(/[^0-9X]/gi, '')}` : q;
+  const cleanIsbn = q.replace(/[^0-9X]/gi, '');
   const results = [];
 
+  // 1. Apple Books España (excelente cobertura en español, portadas HD y CORS abierto)
   try {
-    const gRes = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(gQuery)}&maxResults=5`);
-    const gData = await gRes.json();
-    for (const item of (gData.items || [])) {
-      const vi = item.volumeInfo || {};
-      const img = (vi.imageLinks && (vi.imageLinks.thumbnail || vi.imageLinks.smallThumbnail) || '').replace(/^http:/, 'https:');
-      const isbnObj = (vi.industryIdentifiers || []).find(i => i.type === 'ISBN_13') || (vi.industryIdentifiers || [])[0];
-      results.push({
-        source: 'Google Books',
-        title: vi.title || '',
-        authors: (vi.authors || []).join(', '),
-        pages: vi.pageCount || '',
-        isbn: isbnObj ? isbnObj.identifier : '',
-        cover: img,
-        sinopsis: vi.description || '',
-      });
+    const appleUrl = isIsbn
+      ? `https://itunes.apple.com/lookup?isbn=${encodeURIComponent(cleanIsbn)}&country=es`
+      : `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=ebook&country=es&limit=6`;
+    const aRes = await fetch(appleUrl);
+    if (aRes.ok) {
+      const aData = await aRes.json();
+      for (const item of (aData.results || [])) {
+        if (!item.trackName) continue;
+        const cover = (item.artworkUrl100 || item.artworkUrl60 || '')
+          .replace(/100x100bb/g, '400x600bb')
+          .replace(/60x60bb/g, '400x600bb');
+        results.push({
+          source: 'Apple Books',
+          title: item.trackName || '',
+          authors: item.artistName || '',
+          pages: '',
+          isbn: isIsbn ? cleanIsbn : '',
+          cover,
+          sinopsis: (item.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),
+        });
+      }
     }
   } catch (_) {}
 
+  // 2. Open Library (respaldo gratuito para libros en papel / ISBNs)
+  if (results.length < 4) {
+    try {
+      const olUrl = isIsbn
+        ? `https://openlibrary.org/search.json?isbn=${encodeURIComponent(cleanIsbn)}&limit=4`
+        : `https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=4`;
+      const oRes = await fetch(olUrl);
+      if (oRes.ok) {
+        const oData = await oRes.json();
+        for (const d of (oData.docs || [])) {
+          const cover = d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : '';
+          results.push({
+            source: 'Open Library',
+            title: d.title || '',
+            authors: (d.author_name || []).join(', '),
+            pages: d.number_of_pages_median || '',
+            isbn: (d.isbn && d.isbn[0]) || (isIsbn ? cleanIsbn : ''),
+            cover,
+            sinopsis: '',
+          });
+        }
+      }
+    } catch (_) {}
+  }
+
+  // 3. Google Books (tercer respaldo si responde 200)
   if (results.length < 3) {
     try {
-      const oRes = await fetch(`https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=4`);
-      const oData = await oRes.json();
-      for (const d of (oData.docs || [])) {
-        const cover = d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : '';
-        results.push({
-          source: 'Open Library',
-          title: d.title || '',
-          authors: (d.author_name || []).join(', '),
-          pages: d.number_of_pages_median || '',
-          isbn: (d.isbn && d.isbn[0]) || '',
-          cover,
-          sinopsis: '',
-        });
+      const gQuery = isIsbn ? `isbn:${cleanIsbn}` : q;
+      const gRes = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(gQuery)}&maxResults=4`);
+      if (gRes.ok) {
+        const gData = await gRes.json();
+        for (const item of (gData.items || [])) {
+          const vi = item.volumeInfo || {};
+          const img = (vi.imageLinks && (vi.imageLinks.thumbnail || vi.imageLinks.smallThumbnail) || '').replace(/^http:/, 'https:');
+          const isbnObj = (vi.industryIdentifiers || []).find(i => i.type === 'ISBN_13') || (vi.industryIdentifiers || [])[0];
+          results.push({
+            source: 'Google Books',
+            title: vi.title || '',
+            authors: (vi.authors || []).join(', '),
+            pages: vi.pageCount || '',
+            isbn: isbnObj ? isbnObj.identifier : '',
+            cover: img,
+            sinopsis: vi.description || '',
+          });
+        }
       }
     } catch (_) {}
   }
