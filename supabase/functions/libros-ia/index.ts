@@ -34,20 +34,28 @@ async function callGemini(parts: Array<Record<string, unknown>>, jsonMode: boole
     },
   };
 
-  const resp = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+  let lastErr = "Error desconocido";
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const resp = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
 
-  if (!resp.ok) {
+    if (resp.ok) {
+      const data = await resp.json();
+      return data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    }
+
     const errText = await resp.text();
-    throw new Error(`Gemini HTTP ${resp.status}: ${errText.slice(0, 300)}`);
+    lastErr = `Gemini HTTP ${resp.status}: ${errText.slice(0, 300)}`;
+    if (resp.status === 503 || resp.status === 429) {
+      await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+      continue;
+    }
+    throw new Error(lastErr);
   }
-
-  const data = await resp.json();
-  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-  return text;
+  throw new Error(lastErr);
 }
 
 Deno.serve(async (req: Request) => {
