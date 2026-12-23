@@ -84,7 +84,7 @@ async function init() {
     }
     allGenres = Array.from(gset).sort((a, b) => a.localeCompare(b));
 
-    sub.textContent = `${books.length} libros en Supabase · v1.8`;
+    sub.textContent = `${books.length} libros en Supabase · v2.0`;
     buildSidebar();
     updateStats();
     render();
@@ -160,24 +160,66 @@ function clearNavActive() {
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
 }
 
+function toggleMobileMenu(open) {
+  const sb = document.getElementById('sidebarEl');
+  const bd = document.getElementById('sidebarBackdrop');
+  if (!sb || !bd) return;
+  sb.classList.toggle('open', open);
+  bd.classList.toggle('open', open);
+}
+
+function quickFilter(filter, title, btn) {
+  document.querySelectorAll('.qpill').forEach(p => p.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  setFilter(filter, title, null);
+}
+
+function bottomNav(which) {
+  document.getElementById('bnavLib')?.classList.toggle('active', which === 'lib');
+  document.getElementById('bnavSeries')?.classList.toggle('active', which === 'series');
+  document.getElementById('bnavBrain')?.classList.toggle('active-ia', which === 'brain');
+  if (which === 'lib') {
+    closeBrainView();
+    toggleMobileMenu(false);
+  } else if (which === 'series') {
+    closeBrainView();
+    toggleMobileMenu(true);
+    const dets = document.querySelectorAll('details.nav-group');
+    if (dets[1]) dets[1].open = true;
+  } else if (which === 'brain') {
+    toggleMobileMenu(false);
+    openBrainView(null);
+  }
+}
+
 function setFilter(filter, title, btn) {
   closeBrainView();
+  toggleMobileMenu(false);
   clearNavActive();
   if (btn) btn.classList.add('active');
+  document.querySelectorAll('.qpill').forEach(p => p.classList.toggle('active', p.dataset.qf === filter));
   activeFilter = filter;
   activeValue = '';
   document.getElementById('pageTitle').textContent = title;
+  const mt = document.getElementById('mobileTitle');
+  if (mt) mt.textContent = title;
+  document.getElementById('bnavLib')?.classList.add('active');
+  document.getElementById('bnavBrain')?.classList.remove('active-ia');
   render();
 }
 
 function setSubFilter(type, value, title, btn) {
   closeBrainView();
+  toggleMobileMenu(false);
   clearNavActive();
   if (btn) btn.classList.add('active');
+  document.querySelectorAll('.qpill').forEach(p => p.classList.remove('active'));
   activeFilter = type;
   activeValue = value;
   if (type === 'series') document.getElementById('sortSelect').value = 'series';
   document.getElementById('pageTitle').textContent = title;
+  const mt = document.getElementById('mobileTitle');
+  if (mt) mt.textContent = title;
   render();
 }
 
