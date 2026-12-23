@@ -27,6 +27,8 @@ let brainAudioB64 = null;
 let brainAudioMime = 'audio/webm';
 
 let pendingCoverBlob = null;
+let pendingEpubFile = null;
+let matchedExistingBook = null;
 
 function sbHeaders(extra = {}) {
   return {
@@ -326,6 +328,20 @@ function openDrawer(b) {
   document.getElementById('drTitle').textContent = b.title;
   document.getElementById('drAuthor').textContent = b.authors || 'Autor desconocido';
 
+  // Sinopsis compacta difuminada
+  const synWrap = document.getElementById('drSynopsisWrap');
+  const synEl = document.getElementById('drSynopsis');
+  const synBtn = document.getElementById('drSynopsisBtn');
+  const cleanSyn = stripHtmlTags(b.sinopsis || '');
+  if (cleanSyn) {
+    synEl.textContent = cleanSyn;
+    synEl.className = 'synopsis-text collapsed';
+    synBtn.textContent = 'Ver sinopsis completa ›';
+    synWrap.classList.remove('hidden');
+  } else {
+    synWrap.classList.add('hidden');
+  }
+
   const badges = [];
   if (b.series) badges.push(`<span class="tag-pill">${escapeHtml(b.series)}${b.series_index ? ' #' + b.series_index : ''}</span>`);
   if (b.pages) badges.push(`<span class="tag-pill">${b.pages} págs.</span>`);
@@ -378,6 +394,22 @@ function openDrawer(b) {
 
 function closeDrawer() {
   document.getElementById('drawerOverlay').classList.add('hidden');
+}
+
+function stripHtmlTags(html) {
+  if (!html) return '';
+  const tmp = document.createElement('div');
+  tmp.innerHTML = html;
+  return (tmp.textContent || tmp.innerText || '').replace(/\s+/g, ' ').trim();
+}
+
+function toggleSynopsis() {
+  const el = document.getElementById('drSynopsis');
+  const btn = document.getElementById('drSynopsisBtn');
+  const isCollapsed = el.classList.contains('collapsed');
+  el.classList.toggle('collapsed', !isCollapsed);
+  el.classList.toggle('expanded', isCollapsed);
+  btn.textContent = isCollapsed ? 'Ocultar sinopsis ‹' : 'Ver sinopsis completa ›';
 }
 
 function syncDriveButton() {
@@ -611,18 +643,22 @@ async function deleteCurrentBook() {
 
 function openAddModal() {
   pendingCoverBlob = null;
+  pendingEpubFile = null;
+  matchedExistingBook = null;
   document.getElementById('addStatus').classList.add('hidden');
+  document.getElementById('addMergeNotice').classList.add('hidden');
   document.getElementById('metaResults').innerHTML = '';
   const epubSt = document.getElementById('epubStatus');
   epubSt.classList.add('hidden');
   epubSt.textContent = '';
   const epubInp = document.getElementById('epubFileInput');
   if (epubInp) epubInp.value = '';
-  for (const id of ['metaQuery', 'addTitle', 'addAuthor', 'addSeries', 'addSeriesIdx', 'addPages', 'addIsbn', 'addCoverUrl', 'addDriveUrl']) {
+  for (const id of ['metaQuery', 'addTitle', 'addAuthor', 'addSeries', 'addSeriesIdx', 'addPages', 'addIsbn', 'addSynopsis', 'addCoverUrl', 'addDriveUrl']) {
     document.getElementById(id).value = '';
   }
   document.getElementById('addUbicacion').value = 'Digital';
   document.getElementById('addCoverPreview').classList.add('hidden');
+  document.getElementById('btnAddSave').textContent = 'Guardar libro en Supabase';
 
   const gSel = document.getElementById('addGenero');
   gSel.innerHTML = '<option value="">Sin género</option>' +
@@ -637,6 +673,41 @@ function openAddModal() {
 
 function closeAddModal() {
   document.getElementById('addOverlay').classList.add('hidden');
+}
+
+function checkExistingBookMatch() {
+  const title = (document.getElementById('addTitle').value || '').trim();
+  const notice = document.getElementById('addMergeNotice');
+  const btn = document.getElementById('btnAddSave');
+  if (!title) {
+    matchedExistingBook = null;
+    notice.classList.add('hidden');
+    btn.textContent = 'Guardar libro en Supabase';
+    return null;
+  }
+  const nk = normalizeKey(title);
+  const shortK = normalizeKey(title.split(/[:_]/)[0]);
+  const found = books.find(b => {
+    const bk = normalizeKey(b.title);
+    return bk === nk || (shortK.length >= 5 && bk === shortK);
+  }) || null;
+
+  matchedExistingBook = found;
+  if (found) {
+    const missing = [];
+    if (!found.cover_url) missing.push('portada');
+    if (!found.sinopsis) missing.push('sinopsis');
+    if (!found.epub_drive_url) missing.push('EPUB en Drive');
+    if (!found.pages) missing.push('páginas');
+    if (!found.isbn) missing.push('ISBN');
+    notice.classList.remove('hidden');
+    notice.textContent = `Ya existe "${found.title}" en tu biblioteca. Al guardar, solo completará lo que falte${missing.length ? ' (' + missing.join(', ') + ')' : ''} sin tocar tu opinión ni tus notas.`;
+    btn.textContent = 'Completar ficha existente';
+  } else {
+    notice.classList.add('hidden');
+    btn.textContent = 'Guardar libro nuevo en Supabase';
+  }
+  return found;
 }
 
 function setAddTab(tab) {
@@ -746,9 +817,11 @@ async function searchMetadata() {
       document.getElementById('addAuthor').value = r.authors;
       document.getElementById('addPages').value = r.pages || '';
       document.getElementById('addIsbn').value = r.isbn || '';
+      document.getElementById('addSynopsis').value = r.sinopsis || '';
       document.getElementById('addCoverUrl').value = r.cover || '';
       pendingCoverBlob = null;
       updateAddCoverPreview();
+      checkExistingBookMatch();
       box.innerHTML = `<div style="margin-top:6px;font-size:13px;color:var(--green);font-weight:700;">Datos cargados desde ${r.source}.</div>`;
     };
     div.innerHTML = `
@@ -767,6 +840,7 @@ async function handleEpubFile(event) {
   const file = input.files && input.files[0];
   if (!file) return;
   const st = document.getElementById('epubStatus');
+  pendingEpubFile = file;
   st.className = 'status-banner';
   st.classList.remove('hidden');
   st.textContent = `Leyendo "${file.name}"...`;
@@ -787,9 +861,12 @@ async function handleEpubFile(event) {
 
     const title = (doc.getElementsByTagNameNS('*', 'title')[0]?.textContent || file.name.replace(/\.epub$/i, '')).trim();
     const creator = (doc.getElementsByTagNameNS('*', 'creator')[0]?.textContent || '').trim();
+    const descRaw = (doc.getElementsByTagNameNS('*', 'description')[0]?.textContent || '').trim();
     document.getElementById('addTitle').value = title;
     document.getElementById('addAuthor').value = creator;
+    if (descRaw) document.getElementById('addSynopsis').value = stripHtmlTags(descRaw);
     document.getElementById('addFormato').value = 'digital';
+    checkExistingBookMatch();
 
     // Intentar extraer la imagen de portada del EPUB
     const items = Array.from(doc.getElementsByTagNameNS('*', 'item'));
@@ -877,33 +954,92 @@ async function createNewBook() {
       }
     }
 
-    const situacion = document.getElementById('addSituacion').value;
-    const gen = document.getElementById('addGenero').value;
-    const payload = {
-      title,
-      authors: document.getElementById('addAuthor').value.trim(),
-      series: document.getElementById('addSeries').value.trim(),
-      series_index: Number(document.getElementById('addSeriesIdx').value || 0),
-      pages: Number(document.getElementById('addPages').value || 0),
-      isbn: document.getElementById('addIsbn').value.trim(),
-      genres: gen ? [gen] : [],
-      situacion,
-      is_read: situacion.toLowerCase() === 'leído',
-      read_date: situacion.toLowerCase() === 'leído' ? new Date().toISOString().slice(0, 10) : null,
-      formato: [document.getElementById('addFormato').value],
-      ubicacion: document.getElementById('addUbicacion').value.trim(),
-      cover_url: coverUrl,
-      epub_drive_url: document.getElementById('addDriveUrl').value.trim(),
-      in_bigme: document.getElementById('addFormato').value.includes('digital'),
-    };
+    let driveUrl = document.getElementById('addDriveUrl').value.trim();
+    const authorVal = document.getElementById('addAuthor').value.trim();
+    if (pendingEpubFile && !driveUrl && CFG.DRIVE_UPLOADER_URL) {
+      st.textContent = 'Subiendo archivo .epub a tu Google Drive...';
+      const b64 = await blobToBase64(pendingEpubFile);
+      const safeName = `${(authorVal.split(',')[0] || 'Libro').trim()} - ${title}.epub`;
+      const upDrive = await fetch(CFG.DRIVE_UPLOADER_URL, {
+        method: 'POST',
+        body: JSON.stringify({
+          secret: CFG.DRIVE_UPLOADER_SECRET || '',
+          fileName: safeName,
+          author: authorVal || 'Varios',
+          mimeType: pendingEpubFile.type || 'application/epub+zip',
+          base64: b64,
+        }),
+      });
+      const upData = await upDrive.json();
+      if (upData && upData.ok && upData.url) {
+        driveUrl = upData.url;
+      }
+    }
 
-    const inserted = await sbFetch('/rest/v1/libros', {
-      method: 'POST',
-      headers: { Prefer: 'return=representation' },
-      body: JSON.stringify(payload),
-    });
+    const existing = checkExistingBookMatch();
+    const synVal = document.getElementById('addSynopsis').value.trim();
+    const seriesVal = document.getElementById('addSeries').value.trim();
+    const seriesIdxVal = Number(document.getElementById('addSeriesIdx').value || 0);
+    const pagesVal = Number(document.getElementById('addPages').value || 0);
+    const isbnVal = document.getElementById('addIsbn').value.trim();
+    const genVal = document.getElementById('addGenero').value;
 
-    if (inserted && inserted[0]) books.unshift(inserted[0]);
+    if (existing) {
+      // Modo COMPLETAR: solo rellena los campos que faltaban en el libro existente
+      const patch = {};
+      if (!existing.authors && authorVal) patch.authors = authorVal;
+      if (!existing.cover_url && coverUrl) patch.cover_url = coverUrl;
+      if (!existing.sinopsis && synVal) patch.sinopsis = synVal;
+      if (!existing.epub_drive_url && driveUrl) patch.epub_drive_url = driveUrl;
+      if (!existing.pages && pagesVal) patch.pages = pagesVal;
+      if (!existing.isbn && isbnVal) patch.isbn = isbnVal;
+      if (!existing.series && seriesVal) {
+        patch.series = seriesVal;
+        if (seriesIdxVal) patch.series_index = seriesIdxVal;
+      }
+      if ((!existing.genres || !existing.genres.length) && genVal) patch.genres = [genVal];
+      if (driveUrl) patch.in_bigme = true;
+
+      if (Object.keys(patch).length > 0) {
+        const updated = await sbFetch(`/rest/v1/libros?id=eq.${existing.id}`, {
+          method: 'PATCH',
+          headers: { Prefer: 'return=representation' },
+          body: JSON.stringify(patch),
+        });
+        if (updated && updated[0]) {
+          const idx = books.findIndex(b => b.id === existing.id);
+          if (idx >= 0) books[idx] = updated[0];
+        }
+      }
+    } else {
+      const situacion = document.getElementById('addSituacion').value;
+      const payload = {
+        title,
+        authors: authorVal,
+        series: seriesVal,
+        series_index: seriesIdxVal,
+        pages: pagesVal,
+        isbn: isbnVal,
+        sinopsis: synVal,
+        genres: genVal ? [genVal] : [],
+        situacion,
+        is_read: situacion.toLowerCase() === 'leído',
+        read_date: situacion.toLowerCase() === 'leído' ? new Date().toISOString().slice(0, 10) : null,
+        formato: [document.getElementById('addFormato').value],
+        ubicacion: document.getElementById('addUbicacion').value.trim(),
+        cover_url: coverUrl,
+        epub_drive_url: driveUrl,
+        in_bigme: document.getElementById('addFormato').value.includes('digital'),
+      };
+
+      const inserted = await sbFetch('/rest/v1/libros', {
+        method: 'POST',
+        headers: { Prefer: 'return=representation' },
+        body: JSON.stringify(payload),
+      });
+      if (inserted && inserted[0]) books.unshift(inserted[0]);
+    }
+
     buildSidebar();
     updateStats();
     render();

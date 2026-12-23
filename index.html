@@ -387,6 +387,42 @@
     .drawer-title { font-size: 20px; font-weight: 800; line-height: 1.25; margin: 0 0 6px; }
     .drawer-author { font-size: 14px; color: var(--muted); margin-bottom: 10px; }
 
+    /* Sinopsis compacta con efecto difuminado y despliegue */
+    .synopsis-wrap {
+      margin-top: 10px;
+      position: relative;
+    }
+    .synopsis-text {
+      font-size: 13.5px;
+      line-height: 1.5;
+      color: var(--muted);
+      max-height: 3.1em;
+      overflow: hidden;
+      position: relative;
+    }
+    .synopsis-text.collapsed::after {
+      content: '';
+      position: absolute;
+      left: 0; right: 0; bottom: 0;
+      height: 1.8em;
+      background: linear-gradient(to bottom, rgba(255, 255, 255, 0), #FFFFFF 92%);
+      pointer-events: none;
+    }
+    .synopsis-text.expanded {
+      max-height: none;
+    }
+    .synopsis-toggle {
+      margin-top: 4px;
+      border: none;
+      background: transparent;
+      color: var(--accent);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 0;
+      cursor: pointer;
+    }
+
     .drawer-section { border-top: 2px solid var(--border-soft); padding-top: 15px; margin-top: 15px; }
     .drawer-section h3 {
       font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em;
@@ -526,7 +562,7 @@
             <button id="btnGrid" class="active" onclick="setView('grid')">Portadas 3D</button>
             <button id="btnList" onclick="setView('list')">Lista</button>
           </div>
-          <button class="btn btn-accent" onclick="openAddModal()">+ Añadir libro</button>
+          <button class="btn btn-accent" onclick="openAddModal()">+ Añadir / Completar</button>
           <button class="btn" onclick="openReaderaModal()">Importar ReadEra</button>
         </div>
       </div>
@@ -592,6 +628,11 @@
           <div id="drBadges" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;"></div>
           <a id="drDriveLink" class="btn btn-accent hidden" target="_blank" rel="noopener" style="padding:6px 12px;font-size:12.5px;">Abrir EPUB en Drive</a>
         </div>
+      </div>
+
+      <div id="drSynopsisWrap" class="synopsis-wrap hidden">
+        <div id="drSynopsis" class="synopsis-text collapsed"></div>
+        <button id="drSynopsisBtn" class="synopsis-toggle" onclick="toggleSynopsis()">Ver sinopsis completa ›</button>
       </div>
 
       <div class="drawer-section">
@@ -665,9 +706,11 @@
   <div id="addOverlay" class="overlay overlay-center hidden" onclick="if(event.target===this) closeAddModal()">
     <div class="modal">
       <div class="drawer-top">
-        <span style="font-size:16px;font-weight:800;">Añadir libro</span>
+        <span style="font-size:16px;font-weight:800;">Añadir o completar libro</span>
         <button class="btn" style="padding:5px 12px;" onclick="closeAddModal()">Cerrar</button>
       </div>
+
+      <div id="addMergeNotice" class="status-banner ok hidden" style="margin-top:0;margin-bottom:12px;"></div>
 
       <div class="segmented" style="width:100%;margin-bottom:14px;">
         <button id="tabAddSearch" class="active" style="flex:1;" onclick="setAddTab('search')">Buscar por título / ISBN (papel o digital)</button>
@@ -696,7 +739,7 @@
           <img id="addCoverPreview" class="drawer-cover hidden" style="width:76px;height:114px;" alt="" />
           <div style="flex:1;">
             <label class="field-lbl" for="addTitle">Título *</label>
-            <input class="dr-input" id="addTitle" type="text" />
+            <input class="dr-input" id="addTitle" type="text" oninput="checkExistingBookMatch()" />
             <label class="field-lbl" for="addAuthor" style="margin-top:8px;">Autor(es)</label>
             <input class="dr-input" id="addAuthor" type="text" />
           </div>
@@ -740,13 +783,15 @@
             <input class="dr-input" id="addIsbn" type="text" />
           </div>
         </div>
+        <label class="field-lbl" for="addSynopsis" style="margin-top:10px;">Sinopsis</label>
+        <textarea class="dr-textarea" id="addSynopsis" style="min-height:76px;" placeholder="Se rellena automáticamente al buscar o leer el EPUB..."></textarea>
         <label class="field-lbl" for="addCoverUrl" style="margin-top:10px;">URL de portada (se rellena sola al buscar o leer EPUB)</label>
         <input class="dr-input" id="addCoverUrl" type="text" oninput="updateAddCoverPreview()" />
-        <label class="field-lbl" for="addDriveUrl" style="margin-top:10px;">Enlace de Google Drive del EPUB (opcional)</label>
+        <label class="field-lbl" for="addDriveUrl" style="margin-top:10px;">Enlace de Google Drive del EPUB (o se sube solo si configuraste Drive Uploader)</label>
         <input class="dr-input" id="addDriveUrl" type="text" placeholder="https://drive.google.com/file/d/..." />
 
         <div class="btn-row" style="margin-top:14px;">
-          <button id="btnAddSave" class="btn btn-green" style="flex:1;" onclick="createNewBook()">Guardar libro en Supabase</button>
+          <button id="btnAddSave" class="btn btn-green" style="flex:1;" onclick="createNewBook()">Guardar en Supabase</button>
         </div>
         <div id="addStatus" class="status-banner hidden"></div>
       </div>
