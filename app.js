@@ -84,7 +84,7 @@ async function init() {
     }
     allGenres = Array.from(gset).sort((a, b) => a.localeCompare(b));
 
-    sub.textContent = `${books.length} libros en Supabase`;
+    sub.textContent = `${books.length} libros en Supabase · v1.4`;
     buildSidebar();
     updateStats();
     render();
@@ -964,6 +964,7 @@ async function createNewBook() {
       const safeName = `${(authorVal.split(',')[0] || 'Libro').trim()} - ${title}.epub`;
       const upDrive = await fetch(CFG.DRIVE_UPLOADER_URL, {
         method: 'POST',
+        redirect: 'follow',
         body: JSON.stringify({
           secret: CFG.DRIVE_UPLOADER_SECRET || '',
           fileName: safeName,
@@ -973,9 +974,10 @@ async function createNewBook() {
         }),
       });
       const upData = await upDrive.json();
-      if (upData && upData.ok && upData.url) {
-        driveUrl = upData.url;
+      if (!upData || !upData.ok || !upData.url) {
+        throw new Error('Error subiendo EPUB a Google Drive: ' + (upData && upData.error ? upData.error : 'respuesta inválida'));
       }
+      driveUrl = upData.url;
     }
 
     const existing = checkExistingBookMatch();
