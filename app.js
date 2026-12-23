@@ -613,7 +613,11 @@ function openAddModal() {
   pendingCoverBlob = null;
   document.getElementById('addStatus').classList.add('hidden');
   document.getElementById('metaResults').innerHTML = '';
-  document.getElementById('epubStatus').textContent = '';
+  const epubSt = document.getElementById('epubStatus');
+  epubSt.classList.add('hidden');
+  epubSt.textContent = '';
+  const epubInp = document.getElementById('epubFileInput');
+  if (epubInp) epubInp.value = '';
   for (const id of ['metaQuery', 'addTitle', 'addAuthor', 'addSeries', 'addSeriesIdx', 'addPages', 'addIsbn', 'addCoverUrl', 'addDriveUrl']) {
     document.getElementById(id).value = '';
   }
@@ -721,13 +725,21 @@ async function searchMetadata() {
 }
 
 async function handleEpubFile(event) {
-  const file = event.target.files && event.target.files[0];
+  const input = event.target;
+  const file = input.files && input.files[0];
   if (!file) return;
   const st = document.getElementById('epubStatus');
-  st.textContent = 'Leyendo metadatos y portada del EPUB...';
+  st.className = 'status-banner';
+  st.classList.remove('hidden');
+  st.textContent = `Leyendo "${file.name}"...`;
   try {
+    if (typeof JSZip === 'undefined') {
+      throw new Error('No se cargó la librería JSZip. Recarga la página con Wi-Fi.');
+    }
     const zip = await JSZip.loadAsync(file);
-    const containerXml = await zip.file('META-INF/container.xml').async('string');
+    const containerEntry = zip.file('META-INF/container.xml');
+    if (!containerEntry) throw new Error('El archivo seleccionado no parece un EPUB válido.');
+    const containerXml = await containerEntry.async('string');
     const opfMatch = containerXml.match(/full-path="([^"]+)"/);
     if (!opfMatch) throw new Error('No se encontró el archivo OPF en el EPUB.');
     const opfPath = opfMatch[1];
@@ -742,14 +754,13 @@ async function handleEpubFile(event) {
     document.getElementById('addFormato').value = 'digital';
 
     // Intentar extraer la imagen de portada del EPUB
-    let coverHref = '';
     const items = Array.from(doc.getElementsByTagNameNS('*', 'item'));
     const coverItem = items.find(it => (it.getAttribute('properties') || '').includes('cover-image'))
       || items.find(it => /cover/i.test(it.getAttribute('id') || '') && /^image\//.test(it.getAttribute('media-type') || ''))
       || items.find(it => /cover/i.test(it.getAttribute('href') || '') && /^image\//.test(it.getAttribute('media-type') || ''));
 
     if (coverItem) {
-      coverHref = opfDir + decodeURIComponent(coverItem.getAttribute('href') || '');
+      const coverHref = opfDir + decodeURIComponent(coverItem.getAttribute('href') || '');
       const coverEntry = zip.file(coverHref);
       if (coverEntry) {
         const blob = await coverEntry.async('blob');
@@ -760,9 +771,13 @@ async function handleEpubFile(event) {
         img.classList.remove('hidden');
       }
     }
-    st.textContent = `EPUB leído correctamente: "${title}".`;
+    st.className = 'status-banner ok';
+    st.textContent = `EPUB leído: "${title}". Revisa abajo y pulsa "Guardar libro en Supabase".`;
   } catch (err) {
+    st.className = 'status-banner err';
     st.textContent = 'No se pudo leer el EPUB: ' + err.message;
+  } finally {
+    input.value = '';
   }
 }
 
@@ -952,6 +967,8 @@ async function handleReaderaBak(event) {
   } catch (err) {
     st.className = 'status-banner err';
     st.textContent = 'Error al leer el .bak: ' + err.message;
+  } finally {
+    if (event && event.target) event.target.value = '';
   }
 }
 
