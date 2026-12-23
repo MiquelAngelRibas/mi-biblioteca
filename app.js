@@ -84,7 +84,7 @@ async function init() {
     }
     allGenres = Array.from(gset).sort((a, b) => a.localeCompare(b));
 
-    sub.textContent = `${books.length} libros en Supabase · v1.5`;
+    sub.textContent = `${books.length} libros en Supabase · v1.6`;
     buildSidebar();
     updateStats();
     render();

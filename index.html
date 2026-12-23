@@ -729,7 +729,7 @@
       <!-- Pestaña 2: Extraer desde EPUB -->
       <div id="addEpubPane" class="hidden">
         <label class="field-lbl">Selecciona un archivo .epub para extraer título, autor y portada automáticamente:</label>
-        <input id="epubFileInput" class="dr-input" type="file" onchange="handleEpubFile(event)" />
+        <input id="epubFileInput" class="dr-input" type="file" accept=".epub,application/epub+zip,application/octet-stream" onchange="handleEpubFile(event)" />
         <div id="epubStatus" class="status-banner hidden"></div>
       </div>
 
@@ -808,11 +808,11 @@
       <p style="font-size:14px;color:var(--muted);margin-top:0;">
         Selecciona tu archivo <b>ReadEra_*.bak</b> desde el Bigme o Google Drive. Se importarán automáticamente tus subrayados, notas, libros leídos y estrellas directo a Supabase.
       </p>
-      <input id="readeraFileInput" class="dr-input" type="file" onchange="handleReaderaBak(event)" />
+      <input id="readeraFileInput" class="dr-input" type="file" accept=".bak,.zip,application/zip,application/octet-stream" onchange="handleReaderaBak(event)" />
       <div id="readeraStatus" class="status-banner hidden" style="white-space:pre-wrap;"></div>
     </div>
   </div>
 
-  <script src="./app.js?v=20261223f"></script>
+  <script src="./app.js?v=20261223g"></script>
 </body>
 </html>
