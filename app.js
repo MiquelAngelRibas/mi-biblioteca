@@ -84,7 +84,7 @@ async function init() {
     }
     allGenres = Array.from(gset).sort((a, b) => a.localeCompare(b));
 
-    sub.textContent = `${books.length} libros en Supabase · v1.7`;
+    sub.textContent = `${books.length} libros en Supabase · v1.8`;
     buildSidebar();
     updateStats();
     render();
@@ -960,38 +960,46 @@ async function createNewBook() {
 
     let driveUrl = document.getElementById('addDriveUrl').value.trim();
     const authorVal = document.getElementById('addAuthor').value.trim();
+    let largeEpubNotice = '';
     if (pendingEpubFile && !driveUrl && CFG.DRIVE_UPLOADER_URL) {
-      const sizeMb = (pendingEpubFile.size / (1024 * 1024)).toFixed(2);
-      st.textContent = `Subiendo archivo .epub (${sizeMb} MB) a tu Google Drive...`;
-      const b64 = await blobToBase64(pendingEpubFile);
+      const sizeMbNum = pendingEpubFile.size / (1024 * 1024);
+      const sizeMb = sizeMbNum.toFixed(2);
       const safeName = `${(authorVal.split(',')[0] || 'Libro').trim()} - ${title}.epub`;
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 45000);
-      try {
-        const upDrive = await fetch(CFG.DRIVE_UPLOADER_URL, {
-          method: 'POST',
-          redirect: 'follow',
-          signal: ctrl.signal,
-          body: JSON.stringify({
-            secret: CFG.DRIVE_UPLOADER_SECRET || '',
-            fileName: safeName,
-            author: authorVal || 'Varios',
-            mimeType: pendingEpubFile.type || 'application/epub+zip',
-            base64: b64,
-          }),
-        });
-        const upData = await upDrive.json();
-        if (!upData || !upData.ok || !upData.url) {
-          throw new Error('Error subiendo EPUB a Google Drive: ' + (upData && upData.error ? upData.error : 'respuesta inválida'));
+      if (sizeMbNum > 12) {
+        // Google Apps Script no admite archivos gigantes (>12 MB en base64 desde móvil/Bigme)
+        driveUrl = `https://drive.google.com/drive/search?q=${encodeURIComponent(title)}`;
+        largeEpubNotice = `Este EPUB pesa ${sizeMb} MB (más de 12 MB). Ficha guardada: súbelo directamente con la app de Google Drive a Biblioteca_Ebooks.`;
+      } else {
+        st.textContent = `Subiendo archivo .epub (${sizeMb} MB) a tu Google Drive...`;
+        const b64 = await blobToBase64(pendingEpubFile);
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 45000);
+        try {
+          const upDrive = await fetch(CFG.DRIVE_UPLOADER_URL, {
+            method: 'POST',
+            redirect: 'follow',
+            signal: ctrl.signal,
+            body: JSON.stringify({
+              secret: CFG.DRIVE_UPLOADER_SECRET || '',
+              fileName: safeName,
+              author: authorVal || 'Varios',
+              mimeType: pendingEpubFile.type || 'application/epub+zip',
+              base64: b64,
+            }),
+          });
+          const upData = await upDrive.json();
+          if (!upData || !upData.ok || !upData.url) {
+            throw new Error('Error subiendo EPUB a Google Drive: ' + (upData && upData.error ? upData.error : 'respuesta inválida'));
+          }
+          driveUrl = upData.url;
+        } catch (upErr) {
+          if (upErr && upErr.name === 'AbortError') {
+            throw new Error('La subida a Google Drive tardó más de 45s (timeout). Inténtalo de nuevo.');
+          }
+          throw upErr;
+        } finally {
+          clearTimeout(timer);
         }
-        driveUrl = upData.url;
-      } catch (upErr) {
-        if (upErr && upErr.name === 'AbortError') {
-          throw new Error('La subida a Google Drive tardó más de 45s (timeout). Inténtalo de nuevo.');
-        }
-        throw upErr;
-      } finally {
-        clearTimeout(timer);
       }
     }
 
@@ -1062,7 +1070,12 @@ async function createNewBook() {
     buildSidebar();
     updateStats();
     render();
-    closeAddModal();
+    if (largeEpubNotice) {
+      st.className = 'status-banner ok';
+      st.textContent = largeEpubNotice;
+    } else {
+      closeAddModal();
+    }
   } catch (err) {
     st.className = 'status-banner err';
     st.textContent = 'Error: ' + err.message;
