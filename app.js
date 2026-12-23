@@ -8,6 +8,7 @@ const DEFAULT_STATUSES = ['leído', 'leyendo', 'NO leído', 'Abandonado', 'Consu
 
 let books = [];
 let subrayadosByBook = {};
+let audiosByBook = {};
 let allGenres = [];
 let activeFilter = 'reading';
 let activeValue = '';
@@ -67,15 +68,21 @@ function normalizeKey(str) {
 async function init() {
   const sub = document.getElementById('syncSubtitle');
   try {
-    const [bookRows, subRows] = await Promise.all([
+    const [bookRows, subRows, audioRows] = await Promise.all([
       sbFetch('/rest/v1/libros?select=*&order=id.desc&limit=2000'),
       sbFetch('/rest/v1/libros_subrayados?select=*&order=position.asc,page.asc&limit=5000'),
+      sbFetch('/rest/v1/libros_audios?select=*&order=orden.asc,id.asc&limit=5000').catch(() => []),
     ]);
     books = bookRows || [];
     subrayadosByBook = {};
     for (const s of (subRows || [])) {
       if (!subrayadosByBook[s.libro_id]) subrayadosByBook[s.libro_id] = [];
       subrayadosByBook[s.libro_id].push(s);
+    }
+    audiosByBook = {};
+    for (const a of (audioRows || [])) {
+      if (!audiosByBook[a.libro_id]) audiosByBook[a.libro_id] = [];
+      audiosByBook[a.libro_id].push(a);
     }
 
     const gset = new Set();
@@ -84,7 +91,7 @@ async function init() {
     }
     allGenres = Array.from(gset).sort((a, b) => a.localeCompare(b));
 
-    sub.textContent = `${books.length} libros en Supabase · v2.2`;
+    sub.textContent = `${books.length} libros en Supabase · v2.3`;
     buildSidebar();
     updateStats();
     render();
@@ -110,6 +117,10 @@ function buildSidebar() {
   document.getElementById('cNotes').textContent = books.filter(
     b => (subrayadosByBook[b.id] && subrayadosByBook[b.id].length) || b.notas_html
   ).length;
+  const cAudioEl = document.getElementById('cAudio');
+  if (cAudioEl) {
+    cAudioEl.textContent = books.filter(b => audiosByBook[b.id] && audiosByBook[b.id].length).length;
+  }
 
   const seriesMap = {};
   for (const b of books) if (b.series) seriesMap[b.series] = (seriesMap[b.series] || 0) + 1;
@@ -253,6 +264,7 @@ function getFilteredBooks() {
     if (activeFilter === 'unread' && b.is_read) return false;
     if (activeFilter === 'top' && b.rating_5 !== 5) return false;
     if (activeFilter === 'notes' && !cits.length && !b.notas_html) return false;
+    if (activeFilter === 'audio' && !(audiosByBook[b.id] && audiosByBook[b.id].length)) return false;
     if (activeFilter === 'series' && b.series !== activeValue) return false;
     if (activeFilter === 'genre' && !(b.genres || []).includes(activeValue)) return false;
     if (activeFilter === 'year' && !(b.read_date || '').startsWith(activeValue)) return false;
@@ -424,6 +436,8 @@ function openDrawer(b) {
   document.getElementById('drOpinion').value = b.opinion || '';
   renderDrStars();
   renderDrAi(b.ai_key_ideas, b.ai_connections);
+  toggleAddAudioForm(false);
+  renderBookAudios(b.id);
 
   const cits = subrayadosByBook[b.id] || [];
   const notesEl = document.getElementById('drNotes');
@@ -1308,6 +1322,114 @@ async function askBrain() {
     box.textContent = 'Error: ' + err.message;
   } finally {
     btn.disabled = false;
+  }
+}
+
+// ---------- RESÚMENES DE AUDIO (NOTEBOOKLM / DRIVE) ----------
+
+function isDirectAudioUrl(url) {
+  return /\.(mp3|m4a|wav|ogg|aac|opus)(\?|#|$)/i.test(String(url || '').trim());
+}
+
+function renderBookAudios(libroId) {
+  const el = document.getElementById('drAudiosList');
+  if (!el) return;
+  const list = (audiosByBook[libroId] || []).slice().sort((a, b) => (a.orden - b.orden) || (a.id - b.id));
+  if (!list.length) {
+    el.innerHTML = '<span style="color:var(--muted);font-size:14px;">Sin resúmenes de audio todavía.</span>';
+    return;
+  }
+  el.innerHTML = list.map(a => {
+    const direct = isDirectAudioUrl(a.audio_url);
+    return `
+      <div class="audio-card">
+        <div class="audio-card-title">${escapeHtml(a.titulo)}</div>
+        ${a.notas ? `<div class="audio-card-notes">${escapeHtml(a.notas)}</div>` : ''}
+        ${direct ? `<audio controls preload="none" style="width:100%;margin-top:8px;" src="${escapeHtml(a.audio_url)}"></audio>` : ''}
+        <div class="btn-row" style="margin-top:8px;">
+          <a class="btn btn-accent" style="padding:5px 11px;font-size:12.5px;" href="${escapeHtml(a.audio_url)}" target="_blank" rel="noopener">Abrir / Descargar ↗</a>
+          <button class="btn btn-danger" style="padding:5px 10px;font-size:12.5px;" onclick="deleteBookAudio(${a.id})">Eliminar</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function toggleAddAudioForm(forceState) {
+  const box = document.getElementById('drAudioForm');
+  const st = document.getElementById('drAudioFormStatus');
+  if (!box) return;
+  const show = typeof forceState === 'boolean' ? forceState : box.classList.contains('hidden');
+  box.classList.toggle('hidden', !show);
+  if (st) st.classList.add('hidden');
+  if (show && currentBook) {
+    const existing = audiosByBook[currentBook.id] || [];
+    const nextOrd = existing.length ? Math.max(...existing.map(x => Number(x.orden) || 0)) + 1 : 1;
+    document.getElementById('drAudioOrden').value = nextOrd;
+    document.getElementById('drAudioTitulo').value = '';
+    document.getElementById('drAudioUrl').value = '';
+    document.getElementById('drAudioNotas').value = '';
+  }
+}
+
+async function addBookAudio() {
+  if (!currentBook) return;
+  const orden = parseInt(document.getElementById('drAudioOrden').value, 10) || 1;
+  const titulo = document.getElementById('drAudioTitulo').value.trim();
+  const audio_url = document.getElementById('drAudioUrl').value.trim();
+  const notas = document.getElementById('drAudioNotas').value.trim();
+  const st = document.getElementById('drAudioFormStatus');
+  const btn = document.getElementById('drBtnSaveAudio');
+
+  if (!titulo || !audio_url) {
+    st.className = 'status-banner err';
+    st.textContent = 'Indica al menos el título del capítulo y el enlace.';
+    st.classList.remove('hidden');
+    return;
+  }
+
+  btn.disabled = true;
+  st.className = 'status-banner';
+  st.textContent = 'Guardando audio en Supabase...';
+  st.classList.remove('hidden');
+
+  try {
+    const rows = await sbFetch('/rest/v1/libros_audios', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({
+        libro_id: currentBook.id,
+        orden,
+        titulo,
+        audio_url,
+        notas,
+      }),
+    });
+    const created = rows && rows[0];
+    if (created) {
+      if (!audiosByBook[currentBook.id]) audiosByBook[currentBook.id] = [];
+      audiosByBook[currentBook.id].push(created);
+    }
+    toggleAddAudioForm(false);
+    renderBookAudios(currentBook.id);
+    buildSidebar();
+  } catch (err) {
+    st.className = 'status-banner err';
+    st.textContent = 'Error: ' + err.message + ' (¿ejecutaste supabase-audios-schema.sql en Supabase?)';
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function deleteBookAudio(audioId) {
+  if (!currentBook || !confirm('¿Eliminar este resumen de audio de la ficha?')) return;
+  try {
+    await sbFetch(`/rest/v1/libros_audios?id=eq.${audioId}`, { method: 'DELETE' });
+    audiosByBook[currentBook.id] = (audiosByBook[currentBook.id] || []).filter(a => a.id !== audioId);
+    renderBookAudios(currentBook.id);
+    buildSidebar();
+  } catch (err) {
+    alert('No se pudo eliminar el audio: ' + err.message);
   }
 }
 

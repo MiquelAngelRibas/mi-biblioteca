@@ -463,6 +463,21 @@
       font-family: Georgia, serif; font-size: 14.5px; line-height: 1.5;
     }
 
+    .audio-card {
+      background: #FFFFFF; border: 2px solid var(--border);
+      border-radius: 10px; padding: 11px 13px; margin-bottom: 10px;
+    }
+    .audio-card-title {
+      font-size: 14.5px; font-weight: 700; color: var(--ink); line-height: 1.35;
+    }
+    .audio-card-notes {
+      font-size: 12.5px; color: var(--muted); margin-top: 3px;
+    }
+    .audio-form-box {
+      border: 2px solid var(--border); border-radius: 10px;
+      padding: 12px; margin-bottom: 12px; background: #F8FAFC;
+    }
+
     /* Resultados búsqueda Google Books / Open Library */
     .meta-result {
       display: flex; gap: 12px; align-items: center;
@@ -662,6 +677,9 @@
         <button class="nav-btn" data-nav="notes" onclick="setFilter('notes', 'Con notas y subrayados', this)">
           <span>Con notas</span><span class="nav-count" id="cNotes">0</span>
         </button>
+        <button class="nav-btn" data-nav="audio" onclick="setFilter('audio', 'Con resúmenes de audio', this)">
+          <span>Con audio</span><span class="nav-count" id="cAudio">0</span>
+        </button>
         <button class="nav-btn" onclick="openBrainView(this)">
           <span>Cerebro IA</span><span class="nav-count">IA</span>
         </button>
@@ -841,6 +859,35 @@
       </div>
 
       <div class="drawer-section">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+          <h3 style="margin:0;">Resúmenes de audio (NotebookLM)</h3>
+          <button id="drBtnToggleAudioForm" class="btn" style="padding:5px 11px;font-size:12.5px;" onclick="toggleAddAudioForm()">+ Añadir audio</button>
+        </div>
+        <div id="drAudioForm" class="audio-form-box hidden">
+          <div class="form-grid" style="grid-template-columns: 90px 1fr;">
+            <div>
+              <label class="field-lbl" for="drAudioOrden">Orden</label>
+              <input class="dr-input" id="drAudioOrden" type="number" min="1" value="1" />
+            </div>
+            <div>
+              <label class="field-lbl" for="drAudioTitulo">Título del capítulo / resumen *</label>
+              <input class="dr-input" id="drAudioTitulo" type="text" placeholder="Capítulo 1 — Título del audio" />
+            </div>
+          </div>
+          <label class="field-lbl" for="drAudioUrl" style="margin-top:8px;">Enlace (Google Drive o NotebookLM) *</label>
+          <input class="dr-input" id="drAudioUrl" type="text" placeholder="https://drive.google.com/file/d/..." />
+          <label class="field-lbl" for="drAudioNotas" style="margin-top:8px;">Notas (opcional)</label>
+          <input class="dr-input" id="drAudioNotas" type="text" placeholder="Ej: Parte 1, 14 min..." />
+          <div class="btn-row">
+            <button id="drBtnSaveAudio" class="btn btn-accent" onclick="addBookAudio()">Guardar audio</button>
+            <button class="btn" onclick="toggleAddAudioForm(false)">Cancelar</button>
+          </div>
+          <div id="drAudioFormStatus" class="status-banner hidden"></div>
+        </div>
+        <div id="drAudiosList"></div>
+      </div>
+
+      <div class="drawer-section">
         <h3>Notas y subrayados</h3>
         <div id="drNotes"></div>
       </div>
@@ -970,6 +1017,6 @@
     <button id="bnavBrain" class="bnav-btn" onclick="bottomNav('brain')">Cerebro IA</button>
   </nav>
 
-  <script src="./app.js?v=20261223l"></script>
+  <script src="./app.js?v=20261223m"></script>
 </body>
 </html>

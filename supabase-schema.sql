@@ -96,3 +96,22 @@ create policy "Subida portadas-libros" on storage.objects
 drop policy if exists "Actualizacion portadas-libros" on storage.objects;
 create policy "Actualizacion portadas-libros" on storage.objects
     for update using (bucket_id = 'portadas-libros');
+
+-- 6. Tabla de resúmenes de audio por libro / capítulo (NotebookLM / Google Drive)
+create table if not exists public.libros_audios (
+    id bigint generated always as identity primary key,
+    libro_id bigint not null references public.libros(id) on delete cascade,
+    orden integer not null default 1,
+    titulo text not null,
+    audio_url text not null,
+    notas text not null default '',
+    created_at timestamptz not null default timezone('utc', now())
+);
+
+create index if not exists idx_libros_audios_libro on public.libros_audios (libro_id, orden, id);
+
+alter table public.libros_audios enable row level security;
+
+drop policy if exists "Acceso libros_audios" on public.libros_audios;
+create policy "Acceso libros_audios" on public.libros_audios
+    for all using (true) with check (true);
