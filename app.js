@@ -84,7 +84,7 @@ async function init() {
     }
     allGenres = Array.from(gset).sort((a, b) => a.localeCompare(b));
 
-    sub.textContent = `${books.length} libros en Supabase · v2.0`;
+    sub.textContent = `${books.length} libros en Supabase · v2.1`;
     buildSidebar();
     updateStats();
     render();
@@ -390,14 +390,6 @@ function openDrawer(b) {
   if (b.formato && b.formato.length) badges.push(`<span class="tag-pill">${escapeHtml(b.formato.join(', '))}</span>`);
   document.getElementById('drBadges').innerHTML = badges.join('');
 
-  const driveLink = document.getElementById('drDriveLink');
-  if (b.epub_drive_url) {
-    driveLink.href = b.epub_drive_url;
-    driveLink.classList.remove('hidden');
-  } else {
-    driveLink.classList.add('hidden');
-  }
-
   const sitSel = document.getElementById('drSituacion');
   sitSel.innerHTML = '<option value="">Sin definir</option>' +
     DEFAULT_STATUSES.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
@@ -456,15 +448,11 @@ function toggleSynopsis() {
 
 function syncDriveButton() {
   const url = (document.getElementById('drDriveInput').value || '').trim();
-  const topBtn = document.getElementById('drDriveLink');
   const inlineBtn = document.getElementById('drDriveBtnInline');
   if (url && /^https?:\/\//i.test(url)) {
-    topBtn.href = url;
-    topBtn.classList.remove('hidden');
     inlineBtn.href = url;
     inlineBtn.classList.remove('hidden');
   } else {
-    topBtn.classList.add('hidden');
     inlineBtn.classList.add('hidden');
   }
 }
