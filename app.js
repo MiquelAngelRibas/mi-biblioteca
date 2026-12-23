@@ -84,7 +84,7 @@ async function init() {
     }
     allGenres = Array.from(gset).sort((a, b) => a.localeCompare(b));
 
-    sub.textContent = `${books.length} libros en Supabase · v1.6`;
+    sub.textContent = `${books.length} libros en Supabase · v1.7`;
     buildSidebar();
     updateStats();
     render();
@@ -842,7 +842,6 @@ async function handleEpubFile(event) {
   const file = input.files && input.files[0];
   if (!file) return;
   const st = document.getElementById('epubStatus');
-  pendingEpubFile = file;
   st.className = 'status-banner';
   st.classList.remove('hidden');
   st.textContent = `Leyendo "${file.name}"...`;
@@ -850,7 +849,10 @@ async function handleEpubFile(event) {
     if (typeof JSZip === 'undefined') {
       throw new Error('No se cargó la librería JSZip. Recarga la página con Wi-Fi.');
     }
-    const zip = await JSZip.loadAsync(file);
+    // Leer los bytes en memoria ANTES de limpiar input.value (Android revoca el File handle al limpiar input.value)
+    const arrayBuf = await file.arrayBuffer();
+    pendingEpubFile = new Blob([arrayBuf], { type: file.type || 'application/epub+zip' });
+    const zip = await JSZip.loadAsync(arrayBuf);
     const containerEntry = zip.file('META-INF/container.xml');
     if (!containerEntry) throw new Error('El archivo seleccionado no parece un EPUB válido.');
     const containerXml = await containerEntry.async('string');
@@ -959,25 +961,38 @@ async function createNewBook() {
     let driveUrl = document.getElementById('addDriveUrl').value.trim();
     const authorVal = document.getElementById('addAuthor').value.trim();
     if (pendingEpubFile && !driveUrl && CFG.DRIVE_UPLOADER_URL) {
-      st.textContent = 'Subiendo archivo .epub a tu Google Drive...';
+      const sizeMb = (pendingEpubFile.size / (1024 * 1024)).toFixed(2);
+      st.textContent = `Subiendo archivo .epub (${sizeMb} MB) a tu Google Drive...`;
       const b64 = await blobToBase64(pendingEpubFile);
       const safeName = `${(authorVal.split(',')[0] || 'Libro').trim()} - ${title}.epub`;
-      const upDrive = await fetch(CFG.DRIVE_UPLOADER_URL, {
-        method: 'POST',
-        redirect: 'follow',
-        body: JSON.stringify({
-          secret: CFG.DRIVE_UPLOADER_SECRET || '',
-          fileName: safeName,
-          author: authorVal || 'Varios',
-          mimeType: pendingEpubFile.type || 'application/epub+zip',
-          base64: b64,
-        }),
-      });
-      const upData = await upDrive.json();
-      if (!upData || !upData.ok || !upData.url) {
-        throw new Error('Error subiendo EPUB a Google Drive: ' + (upData && upData.error ? upData.error : 'respuesta inválida'));
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 45000);
+      try {
+        const upDrive = await fetch(CFG.DRIVE_UPLOADER_URL, {
+          method: 'POST',
+          redirect: 'follow',
+          signal: ctrl.signal,
+          body: JSON.stringify({
+            secret: CFG.DRIVE_UPLOADER_SECRET || '',
+            fileName: safeName,
+            author: authorVal || 'Varios',
+            mimeType: pendingEpubFile.type || 'application/epub+zip',
+            base64: b64,
+          }),
+        });
+        const upData = await upDrive.json();
+        if (!upData || !upData.ok || !upData.url) {
+          throw new Error('Error subiendo EPUB a Google Drive: ' + (upData && upData.error ? upData.error : 'respuesta inválida'));
+        }
+        driveUrl = upData.url;
+      } catch (upErr) {
+        if (upErr && upErr.name === 'AbortError') {
+          throw new Error('La subida a Google Drive tardó más de 45s (timeout). Inténtalo de nuevo.');
+        }
+        throw upErr;
+      } finally {
+        clearTimeout(timer);
       }
-      driveUrl = upData.url;
     }
 
     const existing = checkExistingBookMatch();
