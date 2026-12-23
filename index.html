@@ -617,9 +617,12 @@
             <label class="field-lbl" for="drUbicacion">Ubicación</label>
             <input class="dr-input" id="drUbicacion" type="text" placeholder="Digital, Caja1..." />
           </div>
-          <div>
+          <div style="grid-column: 1 / -1;">
             <label class="field-lbl" for="drDriveInput">Enlace EPUB (Google Drive)</label>
-            <input class="dr-input" id="drDriveInput" type="text" placeholder="https://drive.google.com/..." />
+            <div style="display:flex;gap:8px;align-items:center;">
+              <input class="dr-input" id="drDriveInput" type="text" placeholder="https://drive.google.com/..." oninput="syncDriveButton()" style="flex:1;" />
+              <a id="drDriveBtnInline" class="btn btn-accent hidden" target="_blank" rel="noopener" style="white-space:nowrap;">Abrir ↗</a>
+            </div>
           </div>
         </div>
       </div>

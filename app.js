@@ -353,6 +353,7 @@ function openDrawer(b) {
   document.getElementById('drDate').value = b.read_date || '';
   document.getElementById('drUbicacion').value = b.ubicacion || '';
   document.getElementById('drDriveInput').value = b.epub_drive_url || '';
+  syncDriveButton();
   document.getElementById('drOpinion').value = b.opinion || '';
   renderDrStars();
   renderDrAi(b.ai_key_ideas, b.ai_connections);
@@ -377,6 +378,21 @@ function openDrawer(b) {
 
 function closeDrawer() {
   document.getElementById('drawerOverlay').classList.add('hidden');
+}
+
+function syncDriveButton() {
+  const url = (document.getElementById('drDriveInput').value || '').trim();
+  const topBtn = document.getElementById('drDriveLink');
+  const inlineBtn = document.getElementById('drDriveBtnInline');
+  if (url && /^https?:\/\//i.test(url)) {
+    topBtn.href = url;
+    topBtn.classList.remove('hidden');
+    inlineBtn.href = url;
+    inlineBtn.classList.remove('hidden');
+  } else {
+    topBtn.classList.add('hidden');
+    inlineBtn.classList.add('hidden');
+  }
 }
 
 function onDrSituacionChange() {
