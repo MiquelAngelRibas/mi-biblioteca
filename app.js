@@ -91,10 +91,12 @@ async function init() {
     }
     allGenres = Array.from(gset).sort((a, b) => a.localeCompare(b));
 
-    sub.textContent = `${books.length} libros en Supabase · v2.3`;
+    sub.textContent = `${books.length} libros en Supabase · v2.4`;
     buildSidebar();
     updateStats();
-    render();
+    if (!applyUrlFilters()) {
+      render();
+    }
   } catch (err) {
     sub.textContent = 'Sin conexión con tabla libros';
     document.getElementById('contentArea').innerHTML = `
@@ -121,6 +123,10 @@ function buildSidebar() {
   if (cAudioEl) {
     cAudioEl.textContent = books.filter(b => audiosByBook[b.id] && audiosByBook[b.id].length).length;
   }
+  const cMB = document.getElementById('cStudyMB820');
+  if (cMB) cMB.textContent = books.filter(b => matchesStudyShelf(b, 'MB-820')).length;
+  const cAEF = document.getElementById('cStudyAEF');
+  if (cAEF) cAEF.textContent = books.filter(b => matchesStudyShelf(b, 'UNED AEF')).length;
 
   const seriesMap = {};
   for (const b of books) if (b.series) seriesMap[b.series] = (seriesMap[b.series] || 0) + 1;
@@ -204,6 +210,83 @@ function bottomNav(which) {
   }
 }
 
+function matchesStudyShelf(book, shelfName) {
+  const normShelf = normalizeKey(shelfName);
+  const hay = normalizeKey([
+    book.title,
+    book.series,
+    book.ubicacion,
+    ...(book.genres || []),
+    ...(book.tags || []),
+  ].join(' '));
+  if (!normShelf) return false;
+  if (normShelf === 'mb 820' || normShelf === 'mb820') {
+    return hay.includes('mb 820') || hay.includes('mb820') || hay.includes('business central') || hay.includes('al language');
+  }
+  if (normShelf === 'uned aef' || normShelf === 'aef') {
+    return hay.includes('uned aef') || hay.includes('estados financieros') || hay.includes('analisis de estados') || /\baef\b/.test(hay);
+  }
+  return hay.includes(normShelf);
+}
+
+function setStudyShelf(shelfName, btn, syncUrl = true) {
+  closeBrainView();
+  toggleMobileMenu(false);
+  clearNavActive();
+  if (btn && btn.classList.contains('nav-btn')) btn.classList.add('active');
+  else {
+    document.querySelectorAll('.nav-btn[data-shelf]').forEach(el => {
+      if (normalizeKey(el.dataset.shelf) === normalizeKey(shelfName)) el.classList.add('active');
+    });
+  }
+  document.querySelectorAll('.qpill').forEach(p => {
+    p.classList.toggle('active', p.dataset.qshelf && normalizeKey(p.dataset.qshelf) === normalizeKey(shelfName));
+  });
+  activeFilter = 'shelf';
+  activeValue = shelfName;
+  const title = `Estudios · ${shelfName}`;
+  document.getElementById('pageTitle').textContent = title;
+  const mt = document.getElementById('mobileTitle');
+  if (mt) mt.textContent = shelfName;
+  document.getElementById('bnavLib')?.classList.add('active');
+  document.getElementById('bnavBrain')?.classList.remove('active-ia');
+  if (syncUrl && window.history && window.history.replaceState) {
+    const url = new URL(window.location.href);
+    url.searchParams.set('estanteria', shelfName);
+    window.history.replaceState({}, '', url.toString());
+  }
+  render();
+}
+
+function applyUrlFilters() {
+  const params = new URLSearchParams(window.location.search);
+  const shelf = params.get('estanteria') || params.get('shelf');
+  const genre = params.get('genero') || params.get('genre');
+  const series = params.get('serie') || params.get('series');
+  const q = params.get('q');
+  if (q) {
+    const box = document.getElementById('searchBox');
+    if (box) box.value = q;
+  }
+  if (shelf) {
+    setStudyShelf(shelf, null, false);
+    return true;
+  }
+  if (genre) {
+    setSubFilter('genre', genre, genre, null);
+    return true;
+  }
+  if (series) {
+    setSubFilter('series', series, series, null);
+    return true;
+  }
+  if (q) {
+    setFilter('all', `Búsqueda: ${q}`, null);
+    return true;
+  }
+  return false;
+}
+
 function setFilter(filter, title, btn) {
   closeBrainView();
   toggleMobileMenu(false);
@@ -217,6 +300,12 @@ function setFilter(filter, title, btn) {
   if (mt) mt.textContent = title;
   document.getElementById('bnavLib')?.classList.add('active');
   document.getElementById('bnavBrain')?.classList.remove('active-ia');
+  if (window.history && window.history.replaceState && window.location.search) {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('estanteria');
+    url.searchParams.delete('shelf');
+    window.history.replaceState({}, '', url.toString());
+  }
   render();
 }
 
@@ -265,6 +354,7 @@ function getFilteredBooks() {
     if (activeFilter === 'top' && b.rating_5 !== 5) return false;
     if (activeFilter === 'notes' && !cits.length && !b.notas_html) return false;
     if (activeFilter === 'audio' && !(audiosByBook[b.id] && audiosByBook[b.id].length)) return false;
+    if (activeFilter === 'shelf' && !matchesStudyShelf(b, activeValue)) return false;
     if (activeFilter === 'series' && b.series !== activeValue) return false;
     if (activeFilter === 'genre' && !(b.genres || []).includes(activeValue)) return false;
     if (activeFilter === 'year' && !(b.read_date || '').startsWith(activeValue)) return false;
@@ -310,6 +400,13 @@ function render() {
           <div style="font-weight:700;margin-bottom:8px;">Todavía no tienes libros marcados como «leyendo»</div>
           <div style="font-size:14px;color:var(--muted);margin-bottom:14px;">Abre tus libros actuales y cambia su Situación a <b>leyendo</b> para tenerlos aquí siempre a mano al abrir la app.</div>
           <button class="btn btn-accent" onclick="quickFilter('all', 'Todos los libros', document.querySelector('[data-qf=all]'))">Ver todos los libros</button>
+        </div>`;
+    } else if (activeFilter === 'shelf') {
+      area.innerHTML = `
+        <div class="stat-card" style="padding:26px;text-align:center;">
+          <div style="font-weight:700;margin-bottom:8px;">Estantería de estudios «${escapeHtml(activeValue)}» vacía todavía</div>
+          <div style="font-size:14px;color:var(--muted);margin-bottom:14px;">Sube tus EPUBs/PDFs con <b>+ Añadir / Completar</b> y pon <b>${escapeHtml(activeValue)}</b> en Géneros, Serie o Título para verlos aquí en 1 clic.</div>
+          <button class="btn btn-accent" onclick="openAddModal()">+ Añadir material de ${escapeHtml(activeValue)}</button>
         </div>`;
     } else {
       area.innerHTML = '<div class="stat-card" style="padding:26px;text-align:center;color:var(--muted);">No hay libros que coincidan con este filtro.</div>';

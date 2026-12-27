@@ -686,6 +686,18 @@
       </div>
     </details>
 
+    <details class="nav-group" open>
+      <summary>Estudios</summary>
+      <div class="nav-group-body" id="estudiosNav">
+        <button class="nav-btn" data-shelf="MB-820" onclick="setStudyShelf('MB-820', this)">
+          <span>MB-820</span><span class="nav-count" id="cStudyMB820">0</span>
+        </button>
+        <button class="nav-btn" data-shelf="UNED AEF" onclick="setStudyShelf('UNED AEF', this)">
+          <span>UNED AEF</span><span class="nav-count" id="cStudyAEF">0</span>
+        </button>
+      </div>
+    </details>
+
     <details class="nav-group">
       <summary>Series y colecciones</summary>
       <div class="nav-group-body" id="seriesNav"></div>
@@ -712,6 +724,8 @@
         <button class="qpill active" data-qf="reading" onclick="quickFilter('reading', 'Leyendo', this)">Leyendo</button>
         <button class="qpill" data-qf="read" onclick="quickFilter('read', 'Leídos', this)">Leídos</button>
         <button class="qpill" data-qf="unread" onclick="quickFilter('unread', 'Pendientes', this)">Pendientes</button>
+        <button class="qpill" data-qshelf="MB-820" onclick="setStudyShelf('MB-820', this)">MB-820</button>
+        <button class="qpill" data-qshelf="UNED AEF" onclick="setStudyShelf('UNED AEF', this)">UNED AEF</button>
       </div>
 
       <div class="header-row">
@@ -1017,6 +1031,6 @@
     <button id="bnavBrain" class="bnav-btn" onclick="bottomNav('brain')">Cerebro IA</button>
   </nav>
 
-  <script src="./app.js?v=20261223m"></script>
+  <script src="./app.js?v=20261227a"></script>
 </body>
 </html>
